@@ -11,16 +11,18 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
+import java.util.Locale;
 
-@Service 
+@Service
 public class ReportePdfService {
-    private static  final Logger logger = LoggerFactory.getLogger(ReportePdfService.class);
 
-    public byte [] generarBoletaPedido(Pedido pedido){
+    private static final Logger logger = LoggerFactory.getLogger(ReportePdfService.class);
+
+    public byte[] generarBoletaPedido(Pedido pedido) {
         logger.info("Generando reporte PDF para el pedido ID: {}", pedido.getId());
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document document = new Document(PageSize.A4);
-        
+
         try {
             PdfWriter.getInstance(document, out);
             document.open();
@@ -28,10 +30,14 @@ public class ReportePdfService {
             Font fontTitulo = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 16);
             Font fontNormal = FontFactory.getFont(FontFactory.HELVETICA, 11);
 
-            document.add(new Paragraph("POLLERIA EL GUSTAZO - COMPROBANTE DE PEDIDO", fontTitulo));
+            String fechaLimpia = pedido.getFecha() != null
+                    ? pedido.getFecha().toString().replace("T", " ").substring(0, 19)
+                    : "";
+
+            document.add(new Paragraph("POLLERÍA EL GUSTAZO - COMPROBANTE DE PEDIDO", fontTitulo));
             document.add(new Paragraph("Pedido N°: " + pedido.getId(), fontNormal));
             document.add(new Paragraph("Estado: " + StringUtils.upperCase(pedido.getEstado()), fontNormal));
-            document.add(new Paragraph("Fecha: " + pedido.getFecha(), fontNormal));
+            document.add(new Paragraph("Fecha: " + fechaLimpia, fontNormal));
             document.add(Chunk.NEWLINE);
 
             PdfPTable tabla = new PdfPTable(4);
@@ -41,23 +47,21 @@ public class ReportePdfService {
             tabla.addCell("P. Unit (S/)");
             tabla.addCell("Subtotal (S/)");
 
-            for (DetallePedido det :  pedido.getDetalles()){
+            for (DetallePedido det : pedido.getDetalles()) {
                 tabla.addCell(det.getPlato().getNombre());
-                tabla.addCell(String.valueOf(det.getPrecioUnitario()));
-                tabla.addCell(String.format("%.2f", det.getPrecioUnitario()));
-                tabla.addCell(String.format("%.2f", det.getSubtotal()));
-
+                tabla.addCell(String.valueOf(det.getCantidad()));
+                tabla.addCell(String.format(Locale.US, "%.2f", det.getPrecioUnitario()));
+                tabla.addCell(String.format(Locale.US, "%.2f", det.getSubtotal()));
             }
 
             document.add(tabla);
             document.add(Chunk.NEWLINE);
-            document.add(new Paragraph("TOTAL A PAGAR: S/ " + String.format("%,2f",pedido.getTotal()),fontTitulo));
+            document.add(new Paragraph("TOTAL A PAGAR: S/ " + String.format(Locale.US, "%.2f", pedido.getTotal()), fontTitulo));
             document.close();
 
         } catch (Exception e) {
-            logger.error("Error al generar  PDF: {}", e.getMessage());
+            logger.error("Error al generar PDF: {}", e.getMessage());
         }
         return out.toByteArray();
-
     }
 }
