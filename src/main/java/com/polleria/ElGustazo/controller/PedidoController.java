@@ -3,9 +3,14 @@ package com.polleria.ElGustazo.controller;
 import com.polleria.ElGustazo.dto.EstadoPedidoDTO;
 import com.polleria.ElGustazo.dto.PedidoRequestDTO;
 import com.polleria.ElGustazo.dto.PedidoResponseDTO;
+
+import com.polleria.ElGustazo.repository.PedidoRepository;
 import com.polleria.ElGustazo.service.PedidoService;
+import com.polleria.ElGustazo.service.ReportePdfService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,9 +21,15 @@ import java.util.List;
 public class PedidoController {
 
     private final PedidoService pedidoService;
+    private final PedidoRepository pedidoRepository;
+    private final ReportePdfService reportePdfService;
 
-    public PedidoController(PedidoService pedidoService) {
+    public PedidoController(PedidoService pedidoService,
+                            PedidoRepository pedidoRepository,
+                            ReportePdfService reportePdfService) {
         this.pedidoService = pedidoService;
+        this.pedidoRepository = pedidoRepository;
+        this.reportePdfService = reportePdfService;
     }
 
     @GetMapping
@@ -41,6 +52,19 @@ public class PedidoController {
     public ResponseEntity<PedidoResponseDTO> obtenerPedidoPorId(@PathVariable Long id) {
         return pedidoService.obtenerPedidoPorId(id)
                 .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/{id}/pdf")
+    public ResponseEntity<byte[]> descargarBoletaPdf(@PathVariable Long id) {
+        return pedidoRepository.findById(id)
+                .map(pedido -> {
+                    byte[] pdfBytes = reportePdfService.generarBoletaPedido(pedido);
+                    return ResponseEntity.ok()
+                            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=pedido_" + id + ".pdf")
+                            .contentType(MediaType.APPLICATION_PDF)
+                            .body(pdfBytes);
+                })
                 .orElse(ResponseEntity.notFound().build());
     }
 
